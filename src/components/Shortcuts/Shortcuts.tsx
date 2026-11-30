@@ -57,15 +57,23 @@ const Shortcuts = ({ title, toggleLabel, keys }: ShortcutsProps) => {
   // Starts on, the same as the pre-built HTML, then picks up the saved choice once mounted.
   const [enabled, setEnabled] = useState(true);
   const [ready, setReady] = useState(false);
+  // The key handler reads the setting from here, not from the render that added it. Preact
+  // re-runs effects after paint, so a key pressed straight after switching off would
+  // otherwise still see the old setting.
+  const enabledRef = useRef(true);
 
   useEffect(() => {
     // Reading storage has to wait for the browser; the pre-built HTML cannot know the saved choice.
+    const saved = readEnabled();
+    enabledRef.current = saved;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEnabled(readEnabled());
+    setEnabled(saved);
     setReady(true);
   }, []);
 
   const handleToggle = (next: boolean) => {
+    enabledRef.current = next;
+    document.body.dataset.shortcuts = next ? 'on' : 'off';
     setEnabled(next);
     try {
       localStorage.setItem(STORAGE_KEY, next ? 'on' : 'off');
@@ -86,7 +94,13 @@ const Shortcuts = ({ title, toggleLabel, keys }: ShortcutsProps) => {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!enabled || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) {
+      if (
+        !enabledRef.current ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        isTyping(event.target)
+      ) {
         return;
       }
       if (event.key === '?') {
@@ -113,7 +127,7 @@ const Shortcuts = ({ title, toggleLabel, keys }: ShortcutsProps) => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener(OPEN_SHORTCUTS_EVENT, open);
     };
-  }, [enabled, keys, ready, setThemePreference]);
+  }, [enabled, keys, ready, setThemePreference]); // re-run on `enabled` only to update the attribute
 
   return (
     <dialog ref={dialogRef} className="shortcuts" aria-labelledby={titleId}>

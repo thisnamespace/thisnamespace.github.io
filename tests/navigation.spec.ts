@@ -278,6 +278,20 @@ test.describe('Keyboard shortcuts', () => {
     await page.keyboard.press('2');
     await expect(page).not.toHaveURL(/#journey$/);
   });
+
+  test('a key pressed in the same moment as switching off is ignored', async ({ page }) => {
+    await openWithShortcuts(page);
+    // Switch off and press 4 in one go, with no render in between. Before the key handler read
+    // the setting through a ref, this went to #contact, because the listener still held the old
+    // setting. It failed only now and then in CI, where a render landed in between by chance.
+    await page.evaluate(() => {
+      document.querySelector<HTMLDialogElement>('dialog.shortcuts')?.showModal();
+      document.querySelector<HTMLInputElement>('dialog.shortcuts input[role="switch"]')?.click();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '4' }));
+    });
+    await expect(page.locator('body')).toHaveAttribute('data-shortcuts', 'off');
+    await expect(page).not.toHaveURL(/#contact$/);
+  });
 });
 
 test.describe('Pre-built HTML', () => {
